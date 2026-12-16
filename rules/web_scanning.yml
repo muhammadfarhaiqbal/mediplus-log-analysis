@@ -1,0 +1,31 @@
+title: Web Scanning - HTTP 404 Burst on Sensitive Paths
+id: a1b2c3d4-0002-4000-8000-000000000002
+status: test
+description: Detects web requests returning HTTP 404 for sensitive paths such as admin panels, config files and backups, a sign of vulnerability scanning.
+author: Muhammad Farhan Iqbal
+date: 2026-12-16
+logsource:
+    category: webserver
+    product: apache
+detection:
+    selection:
+        StatusCode: 404
+        Path|contains:
+            - '/wp-admin'
+            - '/wp-login.php'
+            - '/.env'
+            - '/phpmyadmin'
+            - '/admin'
+            - '/backup.zip'
+            - '/config.php'
+            - '/.git/config'
+    condition: selection
+level: medium
+tags:
+    - attack.reconnaissance
+    - attack.t1595
+    - attack.t1595.002
+    - attack.initial_access
+    - attack.t1190
+falsepositives:
+    - Broken links or mistyped URLs from normal visitors

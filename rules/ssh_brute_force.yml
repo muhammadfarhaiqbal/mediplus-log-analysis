@@ -1,0 +1,21 @@
+title: SSH Brute Force - Repeated Failed Password Logins
+id: a1b2c3d4-0001-4000-8000-000000000001
+status: test
+description: Detects repeated failed SSH password logins, a sign of brute-force password guessing.
+author: Muhammad Farhan Iqbal
+date: 2026-12-16
+logsource:
+    product: linux
+    service: sshd
+detection:
+    selection:
+        Message|contains: 'Failed password'
+    timeframe: 10m
+    condition: selection | count() by SourceIP >= 5
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1110
+    - attack.t1110.001
+falsepositives:
+    - Staff mistyping their password once before succeeding

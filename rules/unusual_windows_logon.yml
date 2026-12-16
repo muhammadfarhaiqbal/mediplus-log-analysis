@@ -1,0 +1,26 @@
+title: Unusual Windows Logon From External IP
+id: a1b2c3d4-0003-4000-8000-000000000003
+status: test
+description: Detects Windows logon events (success or failure) coming from an IP outside the internal 192.168.10.0/24 staff network.
+author: Muhammad Farhan Iqbal
+date: 2026-12-16
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4624
+            - 4625
+    filter_internal:
+        SourceIP|startswith: '192.168.10.'
+    condition: selection and not filter_internal
+level: high
+tags:
+    - attack.persistence
+    - attack.defense_evasion
+    - attack.privilege_escalation
+    - attack.initial_access
+    - attack.t1078
+falsepositives:
+    - Legitimate remote work through a VPN exit address not yet allow-listed

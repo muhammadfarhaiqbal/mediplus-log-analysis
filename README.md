@@ -45,3 +45,72 @@ baseline, three suspicious patterns stand out: an SSH brute-force burst,
 a web scanning / HTTP 404 burst, and unusual night-time remote Windows
 logons. Full detail, exact log lines, and command output are in
 `notes/baseline.md`.
+
+## Task 2 — Sigma rules and false-positive measurement
+
+Four Sigma rules in `rules/` turn the Task 1 baseline findings into
+detections:
+
+```
+rules/
+  ssh_brute_force.yml          Repeated failed SSH logins (T1110)
+  web_scanning.yml             HTTP 404 burst on sensitive paths (T1595/T1190)
+  unusual_windows_logon.yml    Windows logon from external IP (T1078)
+  off_hours_remote_logon.yml   Off-hours RDP logon, LogonType 10 (T1078/T1021.001)
+scripts/
+  test_sigma_rules.py          Runs the rules against logs/ and scores them
+```
+
+Run the test harness:
+
+```bash
+python3 scripts/test_sigma_rules.py
+```
+
+It compares alerts against the planted patterns in `notes/answer_key.md`
+and reports true positives (TP), false positives (FP) and missed events.
+
+### Results before tuning
+
+```
+Rule                               TP   FP  Missed  Planted  FP rate
+--------------------------------------------------------------------
+ssh_brute_force.yml                24    5       0       24    17.2%
+web_scanning.yml                   24    0       0       24     0.0%
+unusual_windows_logon.yml           9    0       0        9     0.0%
+off_hours_remote_logon.yml          9    0       0        9     0.0%
+```
+
+The SSH rule was the noisiest: it alerted on every single failed
+password, including 5 normal staff typos from internal addresses
+(FP rate 17.2%).
+
+### Tuning the SSH rule
+
+Changed lines in `rules/ssh_brute_force.yml` — added a correlation
+threshold so the rule only fires on 5 or more failures from the same
+source IP within 10 minutes:
+
+```diff
+ detection:
+     selection:
+         Message|contains: 'Failed password'
+-    condition: selection
++    timeframe: 10m
++    condition: selection | count() by SourceIP >= 5
+```
+
+### Results after tuning
+
+```
+Rule                               TP   FP  Missed  Planted  FP rate
+--------------------------------------------------------------------
+ssh_brute_force.yml                24    0       0       24     0.0%
+web_scanning.yml                   24    0       0       24     0.0%
+unusual_windows_logon.yml           9    0       0        9     0.0%
+off_hours_remote_logon.yml          9    0       0        9     0.0%
+```
+
+SSH false positives dropped from 5 to 0 (FP rate 17.2% -> 0.0%) with
+no true positives lost and nothing missed: all 66 planted attack
+events are still detected across the four rules.

@@ -1,0 +1,27 @@
+title: Off-Hours Remote Windows Logon (LogonType 10)
+id: a1b2c3d4-0004-4000-8000-000000000004
+status: test
+description: Detects remote interactive Windows logons (LogonType 10, RDP) outside working hours (before 07:00 or after 20:00).
+author: Muhammad Farhan Iqbal
+date: 2026-12-16
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4624
+            - 4625
+        LogonType: 10
+    condition: selection
+    # Time filter applied in the SIEM/test harness: hour < 7 or hour >= 20
+level: high
+tags:
+    - attack.persistence
+    - attack.initial_access
+    - attack.t1078
+    - attack.lateral_movement
+    - attack.t1021
+    - attack.t1021.001
+falsepositives:
+    - Approved after-hours maintenance by IT staff
