@@ -1,6 +1,6 @@
 # MediPlus Sample Log Analysis
 
-Ezitech Cyber Security Internship — Task 1
+Ezitech Cyber Security Internship — Tasks 1–3
 Muhammad Farhan Iqbal (Intern ID: ETI-40984)
 
 > **All data in this repository is generated sample data.** MediPlus is a
@@ -114,3 +114,19 @@ off_hours_remote_logon.yml          9    0       0        9     0.0%
 SSH false positives dropped from 5 to 0 (FP rate 17.2% -> 0.0%) with
 no true positives lost and nothing missed: all 66 planted attack
 events are still detected across the four rules.
+
+
+## Task 3 — Top-alert playbook, rehearsal and final report
+
+The top alert is the successful off-hours remote Windows logon
+(`f.noor`, 23:38, external IP) — the only planted pattern that got in.
+
+```
+notes/playbook.md       Incident playbook + rehearsal timeline (MITRE T1078/T1021.001/T1110)
+final-report.md         2–3 page final report with MITRE ATT&CK mapping
+notes/demo-script.md    2–3 minute demo recording script (recording link to be added)
+```
+
+Rehearsal result: detection fired on all 9 planted off-hours logon
+events with 0 false positives. Improvement found: alert at the 5th
+failed logon to gain ~8 minutes before a successful logon.
