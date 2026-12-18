@@ -124,7 +124,10 @@ The top alert is the successful off-hours remote Windows logon
 ```
 notes/playbook.md       Incident playbook + rehearsal timeline (MITRE T1078/T1021.001/T1110)
 final-report.md         2–3 page final report with MITRE ATT&CK mapping
-notes/demo-script.md    2–3 minute demo recording script (recording link to be added)
+notes/demo-script.md    2–3 minute demo recording script
+demo.cast               Recorded terminal demo (asciinema cast): log
+                        generation, baseline, Sigma results, playbook
+                        Play: asciinema play demo.cast
 ```
 
 Rehearsal result: detection fired on all 9 planted off-hours logon

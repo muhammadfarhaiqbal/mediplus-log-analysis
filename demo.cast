@@ -1,0 +1,8 @@
+{"version": 2, "width": 100, "height": 30, "timestamp": 1797590000, "title": "MediPlus SOC Starter demo", "env": {"TERM": "xterm-256color"}}
+[1, "o", "MediPlus SOC Starter demo \u2014 Muhammad Farhan Iqbal (ETI-40984)\r\nAll data is generated sample data.\r\n\r\n"]
+[3, "o", "$ python3 scripts/generate_logs.py\r\nWrote 84 auth lines, 144 access lines, 69 Windows events\r\n\r\n"]
+[8, "o", "Baseline: internal, daytime, successful.\r\nSuspicious: SSH brute force (24), web scanning (24 x 404),\r\noff-hours RDP logon success 23:38 (top alert).\r\n\r\n"]
+[16, "o", "$ ls rules/\r\noff_hours_remote_logon.yml  ssh_brute_force.yml\r\nunusual_windows_logon.yml   web_scanning.yml\r\n\r\n"]
+[24, "o", "$ python3 scripts/test_sigma_rules.py\r\nRule                               TP   FP  Missed  Planted  FP rate\r\n--------------------------------------------------------------------\r\nssh_brute_force.yml                24    0       0       24     0.0%\r\nweb_scanning.yml                   24    0       0       24     0.0%\r\nunusual_windows_logon.yml           9    0       0        9     0.0%\r\noff_hours_remote_logon.yml          9    0       0        9     0.0%\r\n\r\n66/66 planted events detected, 0 false positives.\r\nSSH FP rate tuned 17.2% -> 0.0%.\r\n\r\n"]
+[40, "o", "Playbook: triage -> contain (disable account, block IP)\r\n-> investigate -> password reset + MFA -> 7-day watch.\r\nLesson: alert at 5th failure, ~8 minutes earlier.\r\n\r\n"]
+[55, "o", "Next: MFA, VPN-only RDP, centralised logs. Thank you.\r\n"]

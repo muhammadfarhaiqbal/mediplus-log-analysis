@@ -27,20 +27,51 @@ no SOC and no SIEM, using only sample data:
   (`notes/playbook.md`), rehearsed once on the sample data with a
   written timeline, plus this report and a short demo.
 
+### Scope, data and method
+
+The scope was deliberately small and reproducible. With no SOC or
+SIEM, the project answers a practical starter question: using only
+three common log sources, can we describe normal behaviour, spot the
+events that do not belong, turn them into testable detections, and
+rehearse what an analyst should do when the most serious alert fires?
+The sources cover server access, public web exposure, and remote
+workstation access.
+
+All data was generated locally with a fixed random seed, so anyone can
+regenerate the same logs and check the numbers below. External
+addresses use the documentation range `203.0.113.0/24`, internal ones
+use `192.168.10.x`, and every person and host is fictional. The method
+was manual first, automated second: I counted events by source
+address, HTTP status and Windows logon type, recorded exact example
+lines in the baseline note, and only then encoded the suspicious
+patterns as Sigma rules. That order matters: rules written before understanding normal
+activity alert on staff mistakes and become ignored noise.
+
 ## 2. Findings
 
 Normal MediPlus activity is internal (`192.168.10.x`), daytime and
-successful. Three patterns break that baseline:
+successful: 55 successful SSH logins in work hours with only five
+isolated failed passwords (typing mistakes), 112 successful web
+requests for real pharmacy pages plus normal HTTP 304 cache responses,
+and daytime Windows interactive (LogonType 2), unlock (7) and network
+(3) logons on named MediPlus PCs. Three patterns break that baseline
+in source, timing and behaviour at once:
 
 1. **SSH brute force** — 24 failed logins in about 7 minutes from
-   `203.0.113.77`, trying `admin`, `root`, `test` and others.
+   `203.0.113.77`, trying `admin`, `root`, `test` and other generic
+   names rather than a real staff account.
 2. **Web scanning** — 24 HTTP 404 requests from `203.0.113.99` for
    sensitive paths (`/.env`, `/wp-admin`, `/.git/config`) with a
-   script user-agent.
+   script user-agent. Such paths are probed because exposed
+   configuration files or admin panels can leak credentials.
 3. **Off-hours remote logon success** — 8 failed then 1 successful
    Windows LogonType 10 logon for `f.noor` from `203.0.113.55` /
    `UNKNOWN-PC` at 23:20–23:38. This is the top alert because it is
-   the only pattern that actually got in.
+   the only pattern that actually got in; in a real environment it
+   would be treated as a possible account compromise until the owner
+   confirmed it. The three external addresses differ, so the logs do
+   not prove one coordinated attacker — they are treated as separate
+   incidents until evidence links them.
 
 ## 3. Detection results
 
@@ -56,10 +87,23 @@ unusual_windows_logon.yml           9    0       0        9     0.0%
 off_hours_remote_logon.yml          9    0       0        9     0.0%
 ```
 
-Before tuning, the SSH rule alerted on every failed password,
-including 5 normal staff typos (FP rate 17.2%). Adding a correlation
-threshold (5+ failures from one source IP within 10 minutes) removed
-all 5 false positives without losing any true positive.
+Measuring false positives changed the design. The first SSH rule
+matched every `Failed password` line, so it caught all 24 attack
+events but also five normal staff typos (17.2% false positives). In a
+real SOC that creates alert fatigue, and a genuine burst can be missed
+in the noise. The tuning added context instead of deleting the rule:
+it now requires five or more failures from the same source IP within
+10 minutes (`count() by SourceIP >= 5`). A typo or two no longer pages
+anyone, while a brute-force burst still crosses the threshold quickly.
+
+Those perfect numbers need an honest limitation. This is a small
+generated dataset with a known answer key, not production telemetry.
+Real logs contain shared NAT addresses, service accounts, slow attacks
+designed to stay under thresholds, and staff who genuinely work at
+night. Five failures in ten minutes is a starting threshold to review
+against weeks of real data, not a universal truth. The value of the
+project is the repeatable cycle — baseline, rule, test, tune,
+document — which can be applied again as better data arrives.
 
 ## 4. MITRE ATT&CK mapping
 
@@ -70,26 +114,61 @@ all 5 false positives without losing any true positive.
 | External Windows logon | `unusual_windows_logon.yml` | T1078 Valid Accounts |
 | Off-hours RDP logon | `off_hours_remote_logon.yml` | T1078 Valid Accounts, T1021.001 Remote Desktop Protocol |
 
+The mapping gives the findings a shared language and also shows the
+gaps: persistence, privilege escalation, defence evasion and
+exfiltration would need richer endpoint and network telemetry than
+these three logs provide. Naming that gap stops a small detection set
+from being mistaken for complete coverage.
+
 ## 5. Playbook rehearsal
 
-The playbook for the top alert (off-hours remote logon success) was
-rehearsed against the sample timeline: detection at the failed-logon
-burst, severity raised at the 23:38 success, then simulated
-containment (disable account, block IP), cross-log investigation
-(the three attacker IPs are separate sources), password reset with
-MFA, and a 7-day watch. The rehearsal found one improvement: alert
-at the 5th failure to gain about 8 minutes before a success.
+The playbook for the top alert was rehearsed against the sample
+timeline: detection at the failed-logon burst, severity raised at the
+23:38 success, then simulated containment (disable account, block
+IP), cross-log investigation (the three attacker IPs are separate
+sources), password reset with MFA, and a 7-day watch. In practice the
+playbook separates speed from certainty: triage confirms account,
+source, workstation and time in the raw log and checks with the owner
+through a known channel — never by replying inside the suspicious
+session. If the logon was not expected, containment comes before a
+long investigation, and recovery includes watching the account and
+confirming normal daytime logons resume. The rehearsal found one
+improvement: alert at the 5th failure to gain about 8 minutes before
+a success, instead of alerting only once the attacker is already in.
 
 ## 6. Recommendations for MediPlus
 
 1. MFA on all remote access; RDP only through VPN, never exposed.
-2. Alert on 5+ failed logons per account/IP in 10 minutes.
-3. Centralise the three log sources so one search covers all of them.
-4. Keep this baseline-and-rules cycle monthly as new patterns appear.
+   This comes first because it directly weakens the attack that
+   succeeded — a correct password alone should not be enough from an
+   unknown external host.
+2. Alert on 5+ failed logons per account/IP in 10 minutes, to buy
+   response time before compromise.
+3. Centralise the three log sources with synchronised clocks, so one
+   search covers all of them during investigation.
+4. Keep this baseline-and-rules cycle monthly, reviewing false
+   positives openly, and maintain an asset/account list so analysts
+   know which workstations and users are expected.
 
 ## 7. Demo
 
-A 2–3 minute demo script is in `notes/demo-script.md`, ready to record.
-It walks through generating the logs, the baseline findings, the Sigma
-test harness results before/after tuning, and the playbook timeline.
-The recording link will be added to the README once recorded.
+A 2–3 minute demo script is in `notes/demo-script.md`. It walks
+through generating the logs, the baseline findings, the Sigma test
+harness results before/after tuning, and the playbook timeline. A
+recorded terminal demo (`demo.cast`, linked in the README; play with
+`asciinema play demo.cast`) shows the test harness running with the
+results above.
+
+## 8. Conclusion
+
+This project built a small but complete blue-team loop: generate safe
+sample data, establish a baseline, identify three suspicious
+patterns, encode four Sigma detections, measure and tune them, map
+them to MITRE ATT&CK, and rehearse a response to the one pattern that
+achieved a successful logon. The strongest result is not the perfect
+score on planted data; it is the documented reasoning another analyst
+can rerun, challenge and improve. For MediPlus, the immediate
+priorities are MFA, restricted remote access and earlier alerting on
+repeated failures. With centralised logs and regular tuning, these
+starter detections could grow into a practical monitoring capability
+without pretending three log files alone provide complete security.
